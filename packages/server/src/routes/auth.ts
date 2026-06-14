@@ -105,3 +105,18 @@ authRouter.get('/auth/me', requireAuth, async (req, res, next) => {
 authRouter.post('/auth/logout', requireAuth, (_req, res) => {
   res.json({ success: true });
 });
+
+// DELETE /api/auth/me — permanently delete the user's account and ALL of their data.
+// Every user-scoped table (saved_restaurants, visits, saved_people,
+// recent_searches, user_preferences) declares ON DELETE CASCADE against
+// users(id), so removing the user row purges all associated data in one step.
+// Required by Apple App Store Guideline 5.1.1(v) for apps that support account
+// creation. This is a full deletion, not a deactivation.
+authRouter.delete('/auth/me', requireAuth, async (req, res, next) => {
+  try {
+    await query('DELETE FROM users WHERE id = $1', [req.user!.id]);
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
