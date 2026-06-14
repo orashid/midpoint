@@ -8,6 +8,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OurSpotsScreen } from './src/screens/OurSpotsScreen';
 import { SignInScreen } from './src/screens/SignInScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { DataMigration } from './src/components/DataMigration';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
@@ -47,6 +48,15 @@ function MainTabs() {
         options={{
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="heart" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="settings-outline" size={size} color={color} />
           ),
         }}
       />

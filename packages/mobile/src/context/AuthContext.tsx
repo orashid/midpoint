@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import { apiPost, apiGet, setAuthToken, clearAuthToken, setOnAuthExpired } from '../api/client';
+import { apiPost, apiGet, apiDelete, setAuthToken, clearAuthToken, setOnAuthExpired } from '../api/client';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -32,6 +32,7 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   token: string | null;
 }
 
@@ -42,6 +43,7 @@ const AuthContext = createContext<AuthContextType>({
   signInWithGoogle: async () => {},
   signInWithApple: async () => {},
   signOut: async () => {},
+  deleteAccount: async () => {},
   token: null,
 });
 
@@ -236,6 +238,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // ── Delete Account ──
+  // Permanently deletes the account + all server-side data, then tears down
+  // local auth state (mirroring signOut). The server call runs FIRST, while the
+  // token is still attached; if it fails we leave local state intact and rethrow
+  // so the caller can surface an error and let the user retry.
+  const deleteAccount = useCallback(async () => {
+    await apiDelete('/auth/me');
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await SecureStore.deleteItemAsync(USER_KEY);
+    clearAuthToken();
+    if (mountedRef.current) {
+      setToken(null);
+      setUser(null);
+    }
+  }, []);
+
   // Hook up the axios interceptor's 401 callback. Any authenticated API call
   // that comes back 401 (expired/invalid token) will trigger a sign-out and
   // the app will fall back to the SignInScreen automatically.
@@ -255,6 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signInWithApple,
         signOut,
+        deleteAccount,
         token,
       }}
     >
