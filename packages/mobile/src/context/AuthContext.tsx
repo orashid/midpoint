@@ -82,6 +82,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     androidClientId: GOOGLE_ANDROID_CLIENT_ID || undefined,
     webClientId: GOOGLE_WEB_CLIENT_ID || undefined,
     scopes: ['openid', 'profile', 'email'],
+    // signInWithGoogle exchanges the code itself; codes only work once.
+    shouldAutoExchangeCode: false,
     // On iOS use Google's reversed-client-ID scheme (registered in app.config.js),
     // which works whatever bundle ID the OAuth client was created with.
     ...(Platform.OS === 'ios' && GOOGLE_IOS_URL_SCHEME
