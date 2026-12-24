@@ -15,6 +15,7 @@ WebBrowser.maybeCompleteAuthSession();
 // These should match your registered OAuth client IDs
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || '';
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '';
+const GOOGLE_IOS_URL_SCHEME = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME || '';
 const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '';
 
 const TOKEN_KEY = 'midpoint_auth_token';
@@ -81,6 +82,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     androidClientId: GOOGLE_ANDROID_CLIENT_ID || undefined,
     webClientId: GOOGLE_WEB_CLIENT_ID || undefined,
     scopes: ['openid', 'profile', 'email'],
+    // On iOS use Google's reversed-client-ID scheme (registered in app.config.js),
+    // which works whatever bundle ID the OAuth client was created with.
+    ...(Platform.OS === 'ios' && GOOGLE_IOS_URL_SCHEME
+      ? { redirectUri: `${GOOGLE_IOS_URL_SCHEME}:/oauthredirect` }
+      : {}),
   });
 
   // (Google debug logging removed — auth is working)
