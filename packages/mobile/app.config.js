@@ -1,5 +1,5 @@
 const LOCATION_USAGE =
-  "Midpoint uses your location as a starting point to calculate a fair meeting spot and find places nearby.";
+  "Midpoint uses your location to show how far away your saved spots are and to list nearby places first when you add one.";
 
 export default {
   expo: {

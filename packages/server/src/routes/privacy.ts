@@ -56,10 +56,11 @@ privacyRouter.get('/privacy', (_req, res) => {
 
   <h3>Location Information</h3>
   <p>
-    Midpoint uses your device's location (with your permission) to calculate
-    midpoints with other participants and to show nearby restaurants and
-    venues. Locations are sent to our servers to process each search. If you are
-    signed in, your recent searches and the people in them, including names and
+    Midpoint uses your device's location (with your permission) to show how
+    far away your saved spots are and to list nearby places first when you add
+    one. To calculate a midpoint, it uses the addresses you enter. These
+    locations are sent to our servers to process each search. If you are signed
+    in, your recent searches and the people in them, including names and
     addresses, are saved to your account automatically.
   </p>
 
