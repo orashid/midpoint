@@ -16,6 +16,13 @@ declare global {
   }
 }
 
+// Lets guests through, but still rejects a bad or expired token so the app
+// can tell a signed-in user that their session ended.
+export function optionalAuth(req: Request, res: Response, next: NextFunction) {
+  if (!req.headers.authorization) return next();
+  return requireAuth(req, res, next);
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) {

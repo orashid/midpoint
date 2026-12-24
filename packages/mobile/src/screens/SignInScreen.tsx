@@ -7,15 +7,17 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { useAuth } from '../context/AuthContext';
+import { PRIVACY_POLICY_URL } from '../api/client';
 
 export function SignInScreen() {
-  const { signInWithGoogle, signInWithApple } = useAuth();
+  const { signInWithGoogle, signInWithApple, continueAsGuest } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
 
   const handleSignIn = async (provider: string, signInFn: () => Promise<void>) => {
@@ -24,6 +26,7 @@ export function SignInScreen() {
     try {
       await signInFn();
     } catch (err: any) {
+      if (err.code === 'ERR_REQUEST_CANCELED') return; // User closed Apple's sheet
       console.log('[SIGNIN] Error for provider:', provider, err.message);
       Alert.alert('Sign In Failed', err.message || 'Please try again.');
     } finally {
@@ -77,10 +80,29 @@ export function SignInScreen() {
             </TouchableOpacity>
           )}
 
+          <TouchableOpacity
+            style={styles.guestBtn}
+            onPress={() => void continueAsGuest()}
+            disabled={loading !== null}
+            accessibilityRole="button"
+          >
+            <Text style={styles.guestText}>Continue without an account</Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.terms}>
-          By continuing, you agree to our Terms of Service and Privacy Policy
+          By continuing, you agree to our{' '}
+          <Text
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => {
+              Linking.openURL(PRIVACY_POLICY_URL).catch(() =>
+                Alert.alert('Unable to open the privacy policy'),
+              );
+            }}
+          >
+            Privacy Policy
+          </Text>
         </Text>
       </View>
     </SafeAreaView>
@@ -142,6 +164,18 @@ const styles = StyleSheet.create({
   },
   appleBtn: {
     backgroundColor: '#000',
+  },
+  guestBtn: {
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  guestText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  link: {
+    textDecorationLine: 'underline',
   },
   terms: {
     fontSize: 12,

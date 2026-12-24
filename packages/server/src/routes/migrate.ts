@@ -31,12 +31,12 @@ migrateRouter.post('/migrate', requireAuth, async (req, res, next) => {
       if (Array.isArray(spots)) {
         for (const spot of spots) {
           const { rows } = await client.query(
-            `INSERT INTO saved_restaurants (user_id, place_id, name, address, lat, lng, cuisine_type, family_rating, photo_url, date_added)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, to_timestamp($10 / 1000.0))
+            `INSERT INTO saved_restaurants (user_id, place_id, name, address, lat, lng, cuisine_type, family_rating, photo_url, date_added, phone)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, to_timestamp($10 / 1000.0), $11)
              ON CONFLICT (user_id, place_id) DO NOTHING
              RETURNING id`,
             [userId, spot.placeId, spot.name, spot.address || '', spot.lat || 0, spot.lng || 0,
-             spot.cuisineType || 'other', spot.familyRating || 3, spot.photoUrl || null, spot.dateAdded || Date.now()]
+             spot.cuisineType || 'other', spot.familyRating || 3, spot.photoUrl || null, spot.dateAdded || Date.now(), spot.phone || null]
           );
 
           // If inserted (not a conflict), import visits
@@ -84,6 +84,7 @@ migrateRouter.post('/migrate', requireAuth, async (req, res, next) => {
       }
 
       // Import preferences and myInfo
+      if (!preferences && !myInfo) return;
       const mealType = preferences?.mealType || 'dinner';
       const dietaryRestrictions = preferences?.dietaryRestrictions || [];
       const cuisineInclusions = preferences?.cuisineInclusions ?? [];
@@ -100,10 +101,10 @@ migrateRouter.post('/migrate', requireAuth, async (req, res, next) => {
            meal_type = EXCLUDED.meal_type,
            dietary_restrictions = EXCLUDED.dietary_restrictions,
            cuisine_inclusions = EXCLUDED.cuisine_inclusions,
-           my_name = COALESCE(EXCLUDED.my_name, user_preferences.my_name),
-           my_address = COALESCE(EXCLUDED.my_address, user_preferences.my_address),
-           my_lat = COALESCE(EXCLUDED.my_lat, user_preferences.my_lat),
-           my_lng = COALESCE(EXCLUDED.my_lng, user_preferences.my_lng)`,
+           my_name = COALESCE(user_preferences.my_name, EXCLUDED.my_name),
+           my_address = COALESCE(user_preferences.my_address, EXCLUDED.my_address),
+           my_lat = COALESCE(user_preferences.my_lat, EXCLUDED.my_lat),
+           my_lng = COALESCE(user_preferences.my_lng, EXCLUDED.my_lng)`,
         [userId, mealType, dietaryRestrictions, cuisineInclusions, myName, myAddress, myLat, myLng]
       );
     });

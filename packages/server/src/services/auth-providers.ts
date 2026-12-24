@@ -48,6 +48,11 @@ function getAppleJWKS() {
 }
 
 export async function verifyApple(idToken: string): Promise<ProviderProfile> {
+  // jose skips the audience match when audience is empty, which would accept
+  // Apple tokens issued to any app, so refuse to verify without it.
+  if (!config.appleClientId) {
+    throw new Error('No Apple client ID configured on server');
+  }
   const jwks = getAppleJWKS();
   const { payload } = await jose.jwtVerify(idToken, jwks, {
     issuer: 'https://appleid.apple.com',

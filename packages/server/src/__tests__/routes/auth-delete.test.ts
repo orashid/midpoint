@@ -21,6 +21,9 @@ vi.mock('../../services/auth-providers', () => ({
   verifyProviderToken: vi.fn(),
 }));
 
+const { revokeAppleAccess } = vi.hoisted(() => ({ revokeAppleAccess: vi.fn() }));
+vi.mock('../../services/apple-revoke', () => ({ revokeAppleAccess }));
+
 import { authRouter } from '../../routes/auth';
 
 function createTestApp() {
@@ -77,5 +80,17 @@ describe('DELETE /api/auth/me (account deletion)', () => {
 
     const res = await request(app).delete('/api/auth/me');
     expect(res.status).toBe(500);
+  });
+
+  it('revokes Apple access, and still deletes if revocation fails', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ provider_sub: 'apple-sub' }] });
+    mockQuery.mockResolvedValueOnce({ rowCount: 1 });
+    revokeAppleAccess.mockRejectedValueOnce(new Error('apple down'));
+
+    const res = await request(app).delete('/api/auth/me').send({ appleAuthorizationCode: 'code' });
+
+    expect(res.status).toBe(200);
+    expect(revokeAppleAccess).toHaveBeenCalledWith('code', 'apple-sub');
+    expect(mockQuery.mock.calls[1][0]).toMatch(/DELETE FROM users/i);
   });
 });

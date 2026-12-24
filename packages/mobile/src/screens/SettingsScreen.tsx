@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  Linking,
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
@@ -16,10 +17,10 @@ import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { useAuth } from '../context/AuthContext';
-import type { ApiError } from '../api/client';
+import { PRIVACY_POLICY_URL, type ApiError } from '../api/client';
 
 export function SettingsScreen() {
-  const { user, signOut, deleteAccount } = useAuth();
+  const { user, isAuthenticated, signOut, deleteAccount, showSignIn } = useAuth();
   const [deleting, setDeleting] = useState(false);
 
   const handleSignOut = () => {
@@ -47,7 +48,8 @@ export function SettingsScreen() {
   const confirmDelete = async () => {
     setDeleting(true);
     try {
-      await deleteAccount();
+      const deleted = await deleteAccount();
+      if (!deleted) setDeleting(false);
       // On success, auth state clears and the app automatically returns to the
       // SignInScreen — no manual navigation needed.
     } catch (err) {
@@ -73,6 +75,16 @@ export function SettingsScreen() {
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* Profile card */}
+        {!isAuthenticated && (
+          <View style={styles.card}>
+            <TouchableOpacity style={styles.row} onPress={showSignIn} activeOpacity={0.7}>
+              <Ionicons name="log-in-outline" size={22} color={colors.primary} />
+              <Text style={styles.rowLabel}>Sign In</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
+            </TouchableOpacity>
+          </View>
+        )}
+        {isAuthenticated && (
         <View style={styles.card}>
           <View style={styles.profileRow}>
             {user?.avatarUrl ? (
@@ -99,9 +111,28 @@ export function SettingsScreen() {
             </View>
           </View>
         </View>
+        )}
 
         {/* Account actions */}
         <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => {
+              Linking.openURL(PRIVACY_POLICY_URL).catch(() =>
+                Alert.alert('Unable to open the privacy policy'),
+              );
+            }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="shield-checkmark-outline" size={22} color={colors.text} />
+            <Text style={styles.rowLabel}>Privacy Policy</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
+          </TouchableOpacity>
+
+          {isAuthenticated && (
+          <>
+          <View style={styles.divider} />
+
           <TouchableOpacity
             style={styles.row}
             onPress={handleSignOut}
@@ -133,11 +164,14 @@ export function SettingsScreen() {
               <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
             )}
           </TouchableOpacity>
+          </>
+          )}
         </View>
 
         <Text style={styles.disclaimer}>
-          Deleting your account permanently removes all of your data from Midpoint
-          and cannot be undone.
+          {isAuthenticated
+            ? 'Deleting your account permanently removes all of your data from Midpoint and cannot be undone.'
+            : 'Your spots, people, and searches are saved on this device only. Sign in to keep them in your account.'}
         </Text>
       </ScrollView>
     </SafeAreaView>

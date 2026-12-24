@@ -4,8 +4,11 @@ import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { apiPost, apiGet, apiDelete, setAuthToken, clearAuthToken, setOnAuthExpired } from '../api/client';
+import { clearAll as clearLocalData } from '../storage/cache';
+import { migrateGuestData } from '../storage/migrateGuestData';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -16,6 +19,7 @@ const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_I
 
 const TOKEN_KEY = 'midpoint_auth_token';
 const USER_KEY = 'midpoint_auth_user';
+const GUEST_KEY = '@midpoint/guest';
 
 export interface AuthUser {
   id: string;
@@ -29,10 +33,14 @@ interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isGuest: boolean;
+  continueAsGuest: () => Promise<void>;
+  showSignIn: () => void;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signOut: () => Promise<void>;
-  deleteAccount: () => Promise<void>;
+  /** Resolves to false if the user cancelled Apple's confirmation. */
+  deleteAccount: () => Promise<boolean>;
   token: string | null;
 }
 
@@ -40,10 +48,13 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   isLoading: true,
   isAuthenticated: false,
+  isGuest: false,
+  continueAsGuest: async () => {},
+  showSignIn: () => {},
   signInWithGoogle: async () => {},
   signInWithApple: async () => {},
   signOut: async () => {},
-  deleteAccount: async () => {},
+  deleteAccount: async () => false,
   token: null,
 });
 
@@ -54,6 +65,7 @@ export function useAuth() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const mountedRef = useRef(true);
 
@@ -77,6 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
+        const guest = await AsyncStorage.getItem(GUEST_KEY);
+        if (mountedRef.current) setIsGuest(guest === 'true');
         const savedToken = await SecureStore.getItemAsync(TOKEN_KEY);
         if (savedToken) {
           setAuthToken(savedToken);
@@ -93,8 +107,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             });
           }
         }
-      } catch {
+      } catch (err: any) {
+        // Offline or a server hiccup is not a sign-out: keep the session and
+        // use the profile from last time.
+        if (err?.code !== 'AUTH_EXPIRED' && err?.status !== 404) {
+          const savedToken = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+          const savedUser = await SecureStore.getItemAsync(USER_KEY).catch(() => null);
+          if (savedToken && savedUser) {
+            if (mountedRef.current) {
+              setToken(savedToken);
+              setUser(JSON.parse(savedUser));
+            }
+            return;
+          }
+        }
         // Token expired or invalid — clear it
+        await clearLocalData();
         await SecureStore.deleteItemAsync(TOKEN_KEY);
         await SecureStore.deleteItemAsync(USER_KEY);
         clearAuthToken();
@@ -116,10 +144,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const midpointToken = data.token;
 
+    setAuthToken(midpointToken);
+    try {
+      await migrateGuestData();
+    } catch {
+      clearAuthToken();
+      throw new Error("Couldn't move your saved data to your account. Please try again.");
+    }
+
     // Store securely
     await SecureStore.setItemAsync(TOKEN_KEY, midpointToken);
-    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(data.user));
-    setAuthToken(midpointToken);
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify({ ...data.user, provider }));
+    await AsyncStorage.removeItem(GUEST_KEY);
 
     if (mountedRef.current) {
       setToken(midpointToken);
@@ -130,8 +166,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         avatarUrl: data.user.avatarUrl,
         provider,
       });
+      setIsGuest(false);
     }
   }, []);
+
+  // ── Guest mode ──
+  // Guests can search and save; everything stays on the device until they sign in.
+  const continueAsGuest = useCallback(async () => {
+    await AsyncStorage.setItem(GUEST_KEY, 'true');
+    if (mountedRef.current) setIsGuest(true);
+  }, []);
+
+  const showSignIn = useCallback(() => setIsGuest(false), []);
 
   const redirectUri = AuthSession.makeRedirectUri({ scheme: 'midpoint' });
 
@@ -139,7 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = useCallback(async () => {
     console.log('[AUTH] signInWithGoogle invoked');
     const result = await googlePromptAsync();
-    console.log('[AUTH] promptAsync result:', JSON.stringify(result, null, 2));
+    console.log('[AUTH] promptAsync result type:', result?.type);
     if (result?.type === 'success') {
       const params = result.params as any;
 
@@ -172,10 +218,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               : {},
           },
           { tokenEndpoint: 'https://oauth2.googleapis.com/token' }
-        );
-        console.log(
-          '[AUTH] exchange response:',
-          JSON.stringify(tokenResponse, null, 2)
         );
 
         const exchangedIdToken = (tokenResponse as any).idToken;
@@ -225,6 +267,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(USER_KEY);
     clearAuthToken();
+    await clearLocalData();
     if (mountedRef.current) {
       setToken(null);
       setUser(null);
@@ -244,15 +287,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // token is still attached; if it fails we leave local state intact and rethrow
   // so the caller can surface an error and let the user retry.
   const deleteAccount = useCallback(async () => {
-    await apiDelete('/auth/me');
+    let appleAuthorizationCode: string | undefined;
+    if (user?.provider === 'apple' && Platform.OS === 'ios') {
+      // Apple needs a fresh code to revoke Sign in with Apple access.
+      try {
+        const credential = await AppleAuthentication.signInAsync();
+        appleAuthorizationCode = credential.authorizationCode ?? undefined;
+      } catch (err: any) {
+        if (err?.code === 'ERR_REQUEST_CANCELED') return false;
+        // Any other Apple failure must not block deletion.
+      }
+    }
+    await apiDelete('/auth/me', appleAuthorizationCode ? { appleAuthorizationCode } : undefined);
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     await SecureStore.deleteItemAsync(USER_KEY);
     clearAuthToken();
+    await clearLocalData();
     if (mountedRef.current) {
       setToken(null);
       setUser(null);
     }
-  }, []);
+    return true;
+  }, [user?.provider]);
 
   // Hook up the axios interceptor's 401 callback. Any authenticated API call
   // that comes back 401 (expired/invalid token) will trigger a sign-out and
@@ -270,6 +326,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         isAuthenticated: !!user && !!token,
+        isGuest,
+        continueAsGuest,
+        showSignIn,
         signInWithGoogle,
         signInWithApple,
         signOut,

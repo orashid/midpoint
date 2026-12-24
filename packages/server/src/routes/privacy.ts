@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 export const privacyRouter = Router();
 
-const LAST_UPDATED = 'April 18, 2026';
+const LAST_UPDATED = 'December 24, 2026';
 
 privacyRouter.get('/privacy', (_req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -42,7 +42,11 @@ privacyRouter.get('/privacy', (_req, res) => {
   <h2>Information We Collect</h2>
 
   <h3>Account Information</h3>
-  <p>When you sign in with Google or Apple, we receive and store:</p>
+  <p>
+    You can use Midpoint without an account. If you do, your saved spots,
+    people, and searches stay on your device. When you sign in with Google or
+    Apple, we receive and store:
+  </p>
   <ul>
     <li>Your email address</li>
     <li>Your display name</li>
@@ -54,15 +58,17 @@ privacyRouter.get('/privacy', (_req, res) => {
   <p>
     Midpoint uses your device's location (with your permission) to calculate
     midpoints with other participants and to show nearby restaurants and
-    venues. Location data is used in-session to process search requests and is
-    not stored long-term on our servers unless you explicitly save a search.
+    venues. Locations are sent to our servers to process each search. If you are
+    signed in, your recent searches and the people in them, including names and
+    addresses, are saved to your account automatically.
   </p>
 
   <h3>User-Created Content</h3>
   <p>
-    When you save spots, searches, or people (participants you meet with), this
-    data is stored on our servers and associated with your account so it is
-    available across your devices.
+    When you are signed in, your spots, searches, and people (participants you
+    meet with) are stored on our servers and associated with your account so
+    they are available across your devices. If you used Midpoint without an
+    account first, that data is moved to your account when you sign in.
   </p>
 
   <h3>Technical Information</h3>
@@ -110,10 +116,10 @@ privacyRouter.get('/privacy', (_req, res) => {
   <h2>Data Retention and Deletion</h2>
   <p>
     We retain your account data for as long as your account is active. You can
-    request deletion of your account and all associated data at any time by
-    emailing
+    permanently delete your account and all associated data at any time in the
+    app under Settings &gt; Delete Account, or by emailing
     <a href="mailto:obaidur.rashid@gmail.com">obaidur.rashid@gmail.com</a>.
-    We will process deletion requests within 30 days.
+    We will process emailed requests within 30 days.
   </p>
 
   <h2>Children's Privacy</h2>

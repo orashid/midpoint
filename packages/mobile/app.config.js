@@ -1,6 +1,9 @@
+const LOCATION_USAGE =
+  "Midpoint uses your location as a starting point to calculate a fair meeting spot and find places nearby.";
+
 export default {
   expo: {
-    name: "Midpoint",
+    name: "Midpoint Meet",
     slug: "midpoint",
     scheme: "midpoint",
     version: "1.0.0",
@@ -14,15 +17,17 @@ export default {
       backgroundColor: "#ffffff",
     },
     ios: {
-      supportsTablet: true,
-      bundleIdentifier: "com.midpoint.app",
+      supportsTablet: false,
+      bundleIdentifier: "com.midpoint.ios",
       usesAppleSignIn: true,
       config: {
         googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
       },
       infoPlist: {
+        ITSAppUsesNonExemptEncryption: false,
         NSAppTransportSecurity: {
-          NSAllowsArbitraryLoads: true,
+          NSAllowsArbitraryLoads: false,
+          NSAllowsLocalNetworking: true,
         },
         CFBundleURLTypes: [
           {
@@ -71,8 +76,11 @@ export default {
       [
         "expo-location",
         {
-          locationAlwaysAndWhenInUsePermission:
-            "Midpoint uses your location to find restaurants near you when searching.",
+          locationWhenInUsePermission: LOCATION_USAGE,
+          // Location is only requested in the foreground, but expo-location links
+          // the "always" APIs, so Apple expects these strings to be present too.
+          locationAlwaysAndWhenInUsePermission: LOCATION_USAGE,
+          locationAlwaysPermission: LOCATION_USAGE,
         },
       ],
       [
