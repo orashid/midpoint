@@ -2,6 +2,7 @@ import axios, { AxiosError } from 'axios';
 
 const SERVER_ORIGIN = 'https://midpoint-production-749a.up.railway.app';
 const BASE_URL = `${SERVER_ORIGIN}/api`;
+export const PRIVACY_POLICY_URL = `${SERVER_ORIGIN}/privacy`;
 
 const api = axios.create({
   baseURL: BASE_URL,

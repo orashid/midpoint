@@ -4,6 +4,7 @@ import { config } from '../config';
 import { query } from '../db';
 import { verifyProviderToken } from '../services/auth-providers';
 import { requireAuth } from '../middleware/auth';
+import { revokeAppleAccess } from '../services/apple-revoke';
 
 export const authRouter = Router();
 
@@ -114,6 +115,21 @@ authRouter.post('/auth/logout', requireAuth, (_req, res) => {
 // creation. This is a full deletion, not a deactivation.
 authRouter.delete('/auth/me', requireAuth, async (req, res, next) => {
   try {
+    // Apple also expects Sign in with Apple access to be revoked. The app sends
+    // a fresh authorization code for that. A revocation failure must never stop
+    // the user from deleting their data.
+    const code = req.body?.appleAuthorizationCode;
+    if (typeof code === 'string' && code) {
+      try {
+        const { rows } = await query(
+          "SELECT provider_sub FROM users WHERE id = $1 AND provider = 'apple'",
+          [req.user!.id]
+        );
+        if (rows[0]) await revokeAppleAccess(code, rows[0].provider_sub);
+      } catch (err: any) {
+        console.error('[auth] Apple revocation failed:', err.message);
+      }
+    }
     await query('DELETE FROM users WHERE id = $1', [req.user!.id]);
     res.json({ success: true });
   } catch (err) {

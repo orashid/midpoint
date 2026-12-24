@@ -18,6 +18,11 @@ export const config = {
   googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID || '',
   googleAndroidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID || '',
   appleClientId: process.env.APPLE_CLIENT_ID || '',           // e.g. "com.yourapp.midpoint"
+  // Used only to revoke Sign in with Apple access on account deletion.
+  appleTeamId: process.env.APPLE_TEAM_ID || '',
+  appleKeyId: process.env.APPLE_KEY_ID || '',
+  // .p8 contents; accepts literal "\\n" in place of newlines.
+  applePrivateKey: (process.env.APPLE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
   facebookAppId: process.env.FACEBOOK_APP_ID || '',
   facebookAppSecret: process.env.FACEBOOK_APP_SECRET || '',
 };

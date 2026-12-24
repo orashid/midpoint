@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import { config } from './config';
 import { apiLimiter, authLimiter, mapsLimiter, searchLimiter } from './middleware/rate-limiter';
 import { errorHandler } from './middleware/error-handler';
-import { requireAuth } from './middleware/auth';
+import { optionalAuth } from './middleware/auth';
 import { autocompleteRouter } from './routes/autocomplete';
 import { geocodeRouter } from './routes/geocode';
 import { searchRouter } from './routes/search';
@@ -28,9 +28,10 @@ app.use(cors({
     ? process.env.ALLOWED_ORIGINS.split(',')
     : ['https://midpoint-production-749a.up.railway.app'],
 }));
-app.use(express.json({ limit: '10kb' }));
-// Larger limit for the migration endpoint (bulk data import)
+// Larger limit for the migration endpoint (bulk data import). Must come before
+// the global parser, which would otherwise reject the body first.
 app.use('/api/migrate', express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '10kb' }));
 app.use('/api', apiLimiter);
 
 app.get('/api/health', (_req, res) => {
@@ -58,8 +59,9 @@ app.use('/api', geocodeRouter);
 app.use('/api', placesSearchRouter);
 app.use('/api', photoRouter);
 
-// /api/search requires auth AND has per-user daily cap (expensive endpoint).
-app.use('/api/search', requireAuth, searchLimiter);
+// /api/search is open to guests, with a daily cap per user (or per IP for
+// guests) because it is the most expensive endpoint.
+app.use('/api/search', optionalAuth, searchLimiter);
 app.use('/api', searchRouter);
 
 // Authenticated user data routes

@@ -10,7 +10,6 @@ import { OurSpotsScreen } from './src/screens/OurSpotsScreen';
 import { SignInScreen } from './src/screens/SignInScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
-import { DataMigration } from './src/components/DataMigration';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
 import { colors } from './src/theme/colors';
 
@@ -65,7 +64,7 @@ function MainTabs() {
 }
 
 function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isGuest, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -75,17 +74,15 @@ function AppContent() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isGuest) {
     return <SignInScreen />;
   }
 
   return (
-    <>
-      <DataMigration />
-      <NavigationContainer>
-        <MainTabs />
-      </NavigationContainer>
-    </>
+    // Remount when the account changes so every screen reloads its data.
+    <NavigationContainer key={user?.id ?? 'guest'}>
+      <MainTabs />
+    </NavigationContainer>
   );
 }
 

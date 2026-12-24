@@ -1,6 +1,13 @@
 import rateLimit from 'express-rate-limit';
 import { Request } from 'express';
 
+// One IPv6 customer controls a whole /64, so group by that prefix; otherwise
+// rotating addresses would dodge the limit.
+export function ipKey(ip: string): string {
+  const addr = ip.replace(/^::ffff:/i, '');
+  return addr.includes(':') ? addr.split(':').slice(0, 4).join(':') : addr;
+}
+
 // General API limiter — broad catch-all to prevent abuse.
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -29,9 +36,9 @@ export const mapsLimiter = rateLimit({
   message: { error: 'Too many map requests, please slow down.' },
 });
 
-// Per-authenticated-user limit for the main /api/search endpoint (most expensive).
+// Per-user (per-IP for guests) limit for the main /api/search endpoint (most expensive).
 // 20 searches per user per 24h is generous for real use but caps abuse/bugs.
-// Keyed on the JWT subject (user id), NOT the IP, so shared offices/wifi don't
+// Signed-in users are keyed on the JWT subject, NOT the IP, so shared offices/wifi don't
 // block each other.
 export const searchLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
@@ -39,9 +46,8 @@ export const searchLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req: Request) => {
-    // Prefer user id (set by requireAuth); fall back to IP for un-authed requests.
-    // `req.user?.id` is populated by requireAuth middleware when it runs first.
-    return (req as any).user?.id || req.ip || 'unknown';
+    // Prefer user id (set by optionalAuth, which runs first); guests are keyed by IP.
+    return req.user?.id || (req.ip ? ipKey(req.ip) : 'unknown');
   },
   message: {
     error:

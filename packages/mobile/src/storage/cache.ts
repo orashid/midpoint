@@ -17,6 +17,12 @@ const KEYS = {
   ourSpots: '@midpoint/ourSpots',
 };
 
+// Wipes everything stored on this device, so the next person (or guest) never
+// sees the previous account's data.
+export async function clearAll() {
+  await AsyncStorage.multiRemove(Object.values(KEYS));
+}
+
 // ── Favorite People ──
 
 // Normalize an address for dedup: lowercase, trim, strip trailing country /
